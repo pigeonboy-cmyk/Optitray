@@ -1,21 +1,21 @@
 // OptiTray Windows build, no electron-builder.
 //
-//   node scripts/build.mjs
+//   pnpm dist        (= node scripts/build.mjs)
 //
+// 0. Runs scripts/check-deps.mjs first: pnpm only, every locked package at least 7 days old,
+//    and a clean `pnpm audit`. Any failure stops the build. Then checks the signing setup.
 // 1. Fetches the official Electron win32-x64 zip for the pinned Electron version and
 //    verifies its SHA-256 against the checksums shipped inside the electron npm package.
 // 2. Unpacks it to dist/OptiTray-win32-x64, renames electron.exe -> OptiTray.exe,
 //    removes the default app, and copies src/ + assets/ into resources/app.
 // 3. Writes the icon and version info into the exe with resedit (pure JS, no wine needed).
-// 4. Authenticode-signs OptiTray.exe when a certificate is configured (see scripts/sign.mjs).
+// 3b. Sets Electron fuses (no ELECTRON_RUN_AS_NODE, NODE_OPTIONS or --inspect).
+// 4. Signs OptiTray.exe when a certificate is configured (scripts/sign.mjs).
 // 5. Zips the folder as the portable build, and runs makensis on scripts/installer.nsi when
-//    NSIS is installed (winget install NSIS.NSIS / apt install nsis). When signing is on, the
-//    installer and the uninstaller it writes are signed too.
+//    NSIS is installed (winget install NSIS.NSIS / apt install nsis). NSIS signs the uninstaller
+//    and the installer through the same script.
 //
-// The only network access is step 1 (cached after the first build) and, when signing,
-// the timestamp server (or Azure, for Artifact Signing).
-//
-// Set OPTITRAY_REQUIRE_SIGNING=1 (e.g. for release builds) to fail instead of building unsigned.
+// The only network access is step 1, and only on the first build (it is cached).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -25,7 +25,7 @@ import { createRequire } from 'node:module';
 import { downloadArtifact } from '@electron/get';
 import { extract } from '@electron-internal/extract-zip';
 import * as ResEdit from 'resedit';
-import { sign, isSigningConfigured, signingMode } from './sign.mjs';
+import { signFile, signingMethod, signingRequired } from './sign.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -40,11 +40,14 @@ const OUT = path.join(DIST, `${NAME}-win32-x64`);
 const APP = path.join(OUT, 'resources', 'app');
 const log = (...a) => console.log('•', ...a);
 
-const SIGN = isSigningConfigured();
-if (SIGN) log(`code signing on (${signingMode()})`);
-else if (process.env.OPTITRAY_REQUIRE_SIGNING === '1') {
-  throw new Error('OPTITRAY_REQUIRE_SIGNING=1 but no signing certificate is configured (see scripts/sign.mjs).');
-} else log('code signing off: build will be unsigned (see scripts/sign.mjs to enable)');
+// ---------------------------------------------------------------- 0. dependency gate + signing setup
+{
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'check-deps.mjs')], { cwd: ROOT, stdio: 'inherit' });
+  if (r.status !== 0) { console.error('Build stopped by the dependency check.'); process.exit(1); }
+}
+const SIGN = signingMethod();
+if (!SIGN && signingRequired()) { console.error('✖ SIGN_REQUIRED is set but no signing method is configured (see scripts/sign.mjs).'); process.exit(1); }
+log(SIGN ? `code signing: ${SIGN}` : 'code signing: not configured, building unsigned');
 
 // ---------------------------------------------------------------- 1. Electron runtime
 const zipName = `electron-v${ELECTRON_VERSION}-win32-x64.zip`;
@@ -124,10 +127,8 @@ log('app files copied to', path.relative(ROOT, APP));
   log('fuses set:', buf.subarray(p + 2, p + 2 + len).toString('latin1'));
 }
 
-// ---------------------------------------------------------------- 4. code signing
-// Must run after resedit (rewriting resources would invalidate a signature) and before
-// packaging, so both the portable zip and the installer contain the signed exe.
-if (SIGN) sign(path.join(OUT, `${NAME}.exe`));
+// ---------------------------------------------------------------- 4. sign the app exe
+if (SIGN) signFile(path.join(OUT, `${NAME}.exe`));
 
 // ---------------------------------------------------------------- 5. portable zip + installer
 const has = (cmd, args = ['--version']) => spawnSync(cmd, args, { stdio: 'ignore' }).status === 0;
@@ -146,18 +147,16 @@ const makensis = process.platform === 'win32'
   : (has('makensis', ['-VERSION']) ? 'makensis' : null);
 if (makensis) {
   const flag = process.platform === 'win32' ? '/' : '-';
-  const setupExe = path.join(DIST, `${NAME}-Setup-${pkg.version}.exe`);
   execFileSync(makensis, [
     `${flag}V2`,
     `${flag}DAPP_NAME=${NAME}`, `${flag}DAPP_VERSION=${pkg.version}`,
-    `${flag}DSRC_DIR=${OUT}`, `${flag}DOUT_FILE=${setupExe}`,
+    `${flag}DSRC_DIR=${OUT}`, `${flag}DOUT_FILE=${path.join(DIST, `${NAME}-Setup-${pkg.version}.exe`)}`,
     `${flag}DICON=${path.join(ROOT, 'assets', 'icon.ico')}`,
-    // makensis calls this back to sign the uninstaller before embedding it (NSIS 3.08+).
-    ...(SIGN ? [`${flag}DSIGN_NODE=${process.execPath}`, `${flag}DSIGN_SCRIPT=${path.join(ROOT, 'scripts', 'sign.mjs')}`] : []),
+    // NSIS replaces %1 with the file to sign (uninstaller, then installer)
+    ...(SIGN ? [`${flag}DSIGN_CMD="${process.execPath}" "${path.join(ROOT, 'scripts', 'sign.mjs')}" "%1"`] : []),
     path.join(ROOT, 'scripts', 'installer.nsi'),
   ], { stdio: 'inherit' });
-  if (SIGN) sign(setupExe);
-  log('installer:', path.relative(ROOT, setupExe));
+  log('installer:', path.join('dist', `${NAME}-Setup-${pkg.version}.exe`));
 } else {
   log('NSIS not found, skipping installer (install NSIS to build it). The portable build is complete.');
 }

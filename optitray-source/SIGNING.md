@@ -1,6 +1,6 @@
 # Code signing (Windows SmartScreen)
 
-`npm run dist` builds unsigned by default. When a signing certificate is configured through environment
+`pnpm dist` builds unsigned by default. When a signing certificate is configured through environment
 variables, the build Authenticode-signs:
 
 1. `OptiTray.exe` (before it is zipped or packed into the installer, so both downloads contain the signed exe),
@@ -8,7 +8,8 @@ variables, the build Authenticode-signs:
 3. `OptiTray-Setup-<version>.exe`.
 
 Each file is signed with SHA-256, timestamped (so signatures stay valid after the certificate expires) and checked
-with `signtool verify /pa`. Any failure stops the build.
+with `signtool verify /pa` (or, off Windows, osslsigncode's digest check). Any failure stops the build.
+`pnpm sign --status` shows which method is configured.
 
 ## What signing does and does not fix
 
@@ -22,7 +23,8 @@ with `signtool verify /pa`. Any failure stops the build.
 ## Requirements
 
 - Windows, with `signtool.exe` from the Windows SDK (`winget install Microsoft.WindowsSDK.10.0.26100`). The build
-  finds it on `PATH` or under `C:\Program Files (x86)\Windows Kits\10\bin`; set `OPTITRAY_SIGNTOOL` to override.
+  finds it on `PATH` or under `C:\Program Files (x86)\Windows Kits\10\bin`; set `SIGNTOOL` to override.
+  Off Windows, a `.pfx` can be used with `osslsigncode` (`apt install osslsigncode`); the other methods need Windows.
 - A code-signing certificate. Since June 2023, publicly trusted code-signing keys must live on hardware (a USB token or
   a cloud HSM), so a downloadable `.pfx` is no longer available from public CAs. Options:
   - **Azure Artifact Signing** (formerly Trusted Signing): a Microsoft-run cloud service with a monthly fee. Check
@@ -34,13 +36,13 @@ with `signtool verify /pa`. Any failure stops the build.
 
 ## Configure
 
-Pick one source and set its variables in the shell that runs `npm run dist`.
+Pick one source and set its variables in the shell that runs `pnpm dist`.
 
 **Certificate in the Windows store** (USB token or any installed cert):
 
 ```powershell
-$env:OPTITRAY_SIGN_THUMBPRINT = "<SHA-1 thumbprint>"
-npm run dist
+$env:SIGN_CERT_SHA1 = "<SHA-1 thumbprint>"
+pnpm dist
 ```
 
 Find the thumbprint with `Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert`.
@@ -49,9 +51,9 @@ Find the thumbprint with `Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert`.
 
 ```powershell
 az login
-$env:OPTITRAY_SIGN_DLIB = "C:\path\to\Azure.CodeSigning.Dlib.dll"   # x64 build of the dlib
-$env:OPTITRAY_SIGN_METADATA = "C:\path\to\metadata.json"
-npm run dist
+$env:SIGN_AZURE_DLIB = "C:\path\to\Azure.CodeSigning.Dlib.dll"   # x64 build of the dlib
+$env:SIGN_AZURE_METADATA = "C:\path\to\metadata.json"
+pnpm dist
 ```
 
 `metadata.json`:
@@ -64,30 +66,29 @@ npm run dist
 }
 ```
 
-**`.pfx` file** (self-signed test certificates only; it does not help with SmartScreen):
+**`.pfx` file** (self-signed test certificates only; it does not help with SmartScreen). A self-signed certificate fails
+`signtool verify /pa` by design, so the build stops after signing; use it to test the signing setup only:
 
 ```powershell
-$env:OPTITRAY_SIGN_PFX = "C:\path\to\cert.pfx"
-$env:OPTITRAY_SIGN_PASSWORD = "<password>"
-$env:OPTITRAY_SIGN_SKIP_VERIFY = "1"   # a self-signed cert fails the trust check by design
-npm run dist
+$env:SIGN_PFX = "C:\path\to\cert.pfx"
+$env:SIGN_PFX_PASSWORD = "<password>"
+pnpm dist
 ```
 
 Optional variables:
 
 | Variable | Purpose |
 |---|---|
-| `OPTITRAY_REQUIRE_SIGNING=1` | Fail the build if no certificate is configured (use for release builds). |
-| `OPTITRAY_SIGN_TIMESTAMP` | RFC 3161 timestamp URL. Default: DigiCert, or Microsoft's for Azure. |
-| `OPTITRAY_SIGN_DESCRIPTION` | Description shown in Windows prompts. Default `OptiTray`. |
-| `OPTITRAY_SIGNTOOL` | Full path to `signtool.exe`. |
+| `SIGN_REQUIRED=1` | Fail the build if no certificate is configured (use for release builds). |
+| `SIGN_TIMESTAMP_URL` | RFC 3161 timestamp URL. Default: DigiCert, or Microsoft's for Azure. `none` skips the timestamp (tests only). |
+| `SIGNTOOL` | Full path to `signtool.exe`. |
 
-You can also sign a single file by hand with `npm run sign -- <file>`.
+You can also sign a single file by hand with `pnpm sign <file>`.
 
 ## Check a build
 
 ```powershell
-signtool verify /pa /v dist\OptiTray-Setup-1.1.0.exe
+signtool verify /pa /v dist\OptiTray-Setup-1.3.0.exe
 ```
 
 Or right-click the file → Properties → Digital Signatures.

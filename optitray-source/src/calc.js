@@ -301,6 +301,55 @@
   /** Group delay over length L (m) for group index ng. */
   const groupDelay = (L, ng) => L * ng / C;
 
+  // ---------------------------------------------------------------- SBS
+  /** Effective nonlinear length (m). alphaDbKm in dB/km, L in m. */
+  function effectiveLength(L, alphaDbKm) {
+    const a = alphaDbKm * Math.LN10 / 10 / 1000; // 1/m (power)
+    return a > 0 ? (1 - Math.exp(-a * L)) / a : L;
+  }
+
+  /**
+   * Stimulated Brillouin scattering threshold (Smith criterion, CW pump):
+   *   Pth = crit · K · Aeff / (gB,eff · Leff),  gB,eff = gB · ΔνB / (ΔνB + Δνp)
+   * mfd: 1/e² mode field diameter (m); gB: peak Brillouin gain (m/W);
+   * K: polarization factor (1 = maintained, 1.5–2 scrambled); srcLinewidthHz: Lorentzian pump FWHM.
+   * Acoustic velocity and index set the Brillouin shift; ΔνB is scaled as 1/λ² from 20 MHz at 1550 nm
+   * unless brillouinBwHz is given.
+   */
+  function sbs({ wl, L, alphaDbKm = 0, mfd, gB, K = 1, srcLinewidthHz = 0, powerW = NaN,
+    crit = 21, nEff = 1.45, vA = 5960, brillouinBwHz }) {
+    const Aeff = PI * mfd * mfd / 4;
+    const Leff = effectiveLength(L, alphaDbKm);
+    const alpha = alphaDbKm * Math.LN10 / 10 / 1000;
+    const dvB = brillouinBwHz || 20e6 * Math.pow(1550e-9 / wl, 2);
+    const broadening = dvB / (dvB + Math.max(srcLinewidthHz, 0));
+    const gEff = gB * broadening;
+    const pth = crit * K * Aeff / (gEff * Leff);
+    const shiftHz = 2 * nEff * vA / wl;
+    const f = C / wl;
+    // Longest fiber that stays below threshold at powerW
+    let maxL = NaN;
+    if (powerW > 0) {
+      const leffNeeded = crit * K * Aeff / (gEff * powerW);
+      if (alpha <= 0) maxL = leffNeeded;
+      else maxL = alpha * leffNeeded >= 1 ? Infinity : -Math.log(1 - alpha * leffNeeded) / alpha;
+    }
+    return {
+      pthW: pth, Aeff, Leff, LeffMax: alpha > 0 ? 1 / alpha : Infinity, alphaPerM: alpha,
+      gEff, broadening, dvB, shiftHz, stokesWl: C / (f - shiftHz),
+      ratio: powerW / pth, marginDb: 10 * Math.log10(pth / powerW), maxL,
+    };
+  }
+
+  /** Scale a datasheet MFD to another wavelength with the Marcuse fit, keeping core radius and NA. */
+  function scaleMfd({ mfdRef, wlRef, wl, coreRadius, NA }) {
+    const m = (lam) => {
+      const V = 2 * PI * coreRadius * NA / lam;
+      return 0.65 + 1.619 / Math.pow(V, 1.5) + 2.879 / Math.pow(V, 6);
+    };
+    return mfdRef * m(wl) / m(wlRef);
+  }
+
   // ---------------------------------------------------------------- formatting
   const SI_PREFIX = [
     [1e15, 'P'], [1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''],
@@ -349,6 +398,7 @@
     photon, responsivityFromQe, qeFromResponsivity, pulse, coherence,
     gaussianBeam, focusWaist, gaussianPeakIntensity,
     fiber, dispersionBroadening, groupDelay,
+    effectiveLength, sbs, scaleMfd,
     fmt: { num, si, wl },
   };
 });

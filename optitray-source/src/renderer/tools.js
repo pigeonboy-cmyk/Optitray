@@ -61,6 +61,28 @@
     ];
   }
 
+  // SBS presets: datasheet MFD at its wavelength, core / NA for wavelength scaling, attenuation at that wavelength.
+  const SBS_FIBERS = {
+    'SMF-28 Ultra': { key: 'smf28', mfd: 10.4e-6, wl: 1550e-9, core: 8.2e-6, na: 0.14, att: 0.18 },
+    'PM1550-XP': { key: 'pm1550', mfd: 10.1e-6, wl: 1550e-9, core: 8.5e-6, na: 0.125, att: 1.0, pm: true },
+    'PM1300-XP': { key: 'pm1300', mfd: 9.3e-6, wl: 1310e-9, core: 8.0e-6, na: 0.12, att: 0.5, pm: true },
+    'PM980-XP': { key: 'pm980', mfd: 6.6e-6, wl: 980e-9, core: 5.5e-6, na: 0.12, att: 2.5, pm: true },
+    'HI 1060': { key: 'hi1060', mfd: 6.2e-6, wl: 1060e-9, core: 5.3e-6, na: 0.14, att: 2.1 },
+    'PM780-HP': { key: 'pm780', mfd: 5.3e-6, wl: 850e-9, core: 4.4e-6, na: 0.12, att: 4.0, pm: true },
+    '780HP': { key: '780hp', mfd: 5.0e-6, wl: 850e-9, core: 4.4e-6, na: 0.13, att: 3.5 },
+    'Custom: mode field diameter': { key: 'mfd' },
+    'Custom: core diameter + NA': { key: 'core' },
+  };
+  const SBS_DEFAULT = 'PM1550-XP';
+  const SBS_POL = { 'Maintained / PM (K = 1)': 1, 'Scrambled (K = 1.5)': 1.5, 'Fully random (K = 2)': 2 };
+  const SBS_POL_KEYS = Object.keys(SBS_POL);
+  const SBS_GAIN = {
+    'Bulk silica · 5e-11 m/W': 5e-11,
+    'Ge-doped core · 2.5e-11 m/W': 2.5e-11,
+    'Custom gB': null,
+  };
+  const SBS_GAIN_KEYS = Object.keys(SBS_GAIN);
+
   const TOOLS = [
     // ------------------------------------------------------------------ dB
     {
@@ -473,6 +495,115 @@
           ['Delay per km', F.si(K.groupDelay(1000, v.ng), 's', 5)],
           ['Dispersion broadening', F.si(K.dispersionBroadening(v.D, len / 1000, L(v.bw, u.bw) * 1e9), 's', 4)],
         );
+        return rows;
+      },
+    },
+    // ------------------------------------------------------------------ SBS
+    {
+      id: 'sbs', name: 'SBS threshold', glyph: 'SBS',
+      desc: 'Brillouin threshold vs length, MFD, gain, power',
+      inputs: (m, v) => {
+        const fib = SBS_FIBERS[v.fiber] || SBS_FIBERS[SBS_DEFAULT];
+        const fk = fib.key;
+        return [
+          { id: 'wl', label: 'Wavelength', value: fib.wl ? fib.wl * 1e9 : 1550, units: SPEC, unit: 'nm' },
+          { id: 'len', label: 'Fiber length', value: 1, units: ['m', 'km'], unit: 'km' },
+          { id: 'fiber', label: 'Fiber', type: 'sel', options: Object.keys(SBS_FIBERS), value: SBS_DEFAULT },
+          ...(fk === 'mfd' ? [{ id: 'mfd', label: 'Mode field dia.', value: 10, units: ['µm'], unit: 'µm' }] : []),
+          ...(fk === 'core' ? [
+            { id: 'core', label: 'Core diameter', value: 8.2, units: ['µm'], unit: 'µm' },
+            { id: 'na', label: 'Core NA', value: 0.14 },
+          ] : []),
+          { id: 'att_' + fk, label: 'Attenuation', value: fib.att ?? 0.5, unitLabel: 'dB/km' },
+          { id: 'pol_' + fk, label: 'Polarization', type: 'sel', options: Object.keys(SBS_POL), value: fib.pm ? SBS_POL_KEYS[0] : SBS_POL_KEYS[1] },
+          { id: 'gain', label: 'Gain coefficient', type: 'sel', options: Object.keys(SBS_GAIN), value: SBS_GAIN_KEYS[0] },
+          ...(SBS_GAIN[v.gain] == null ? [{ id: 'gb', label: 'Brillouin gain gB', value: 4e-11, unitLabel: 'm/W' }] : []),
+          { id: 'lw', label: 'Source linewidth', value: 0, units: ['kHz', 'MHz', 'GHz'], unit: 'MHz' },
+          { id: 'p', label: 'Input power', value: 100, units: POW, unit: 'mW' },
+        ];
+      },
+      compute(m, v, u) {
+        const fib = SBS_FIBERS[v.fiber];
+        const fk = fib.key;
+        const f = K.spectralToHz(v.wl, u.wl);
+        pos(f, 'Wavelength');
+        const lam = K.C / f;
+        const len = L(v.len, u.len);
+        pos(len, 'Fiber length');
+        const att = v['att_' + fk];
+        need(att >= 0, 'Attenuation must be ≥ 0');
+        let mfd, mfdNote = '';
+        if (fk === 'mfd') { mfd = L(v.mfd, u.mfd); pos(mfd, 'Mode field diameter'); }
+        else if (fk === 'core') {
+          const a = L(v.core, u.core) / 2;
+          pos(a, 'Core diameter'); pos(v.na, 'NA');
+          const fr = K.fiber({ nCore: Math.sqrt(1.444 ** 2 + v.na ** 2), nClad: 1.444, coreRadius: a, wl: lam });
+          need(fr.V > 0.8, 'V-number too small for a guided mode estimate');
+          mfd = fr.mfd;
+          mfdNote = fr.singleMode ? `Marcuse fit, V = ${F.num(fr.V, 4)}` : `V = ${F.num(fr.V, 4)}: multimode, fundamental-mode MFD is approximate`;
+        } else {
+          mfd = K.scaleMfd({ mfdRef: fib.mfd, wlRef: fib.wl, wl: lam, coreRadius: fib.core / 2, NA: fib.na });
+          mfdNote = `${F.num(fib.mfd * 1e6, 3)} µm at ${F.num(fib.wl * 1e9, 4)} nm (datasheet)` + (Math.abs(lam / fib.wl - 1) > 1e-4 ? ', scaled to this λ' : '');
+        }
+        const Kp = SBS_POL[v['pol_' + fk]];
+        const gB = SBS_GAIN[v.gain] ?? v.gb;
+        pos(gB, 'Gain coefficient');
+        const lw = K.toSI(v.lw, 'freq', u.lw);
+        need(lw >= 0, 'Linewidth must be ≥ 0');
+        const P = K.powerToW(v.p, u.p);
+        pos(P, 'Input power');
+        const r = K.sbs({ wl: lam, L: len, alphaDbKm: att, mfd, gB, K: Kp, srcLinewidthHz: lw, powerW: P });
+        const above = r.ratio >= 1;
+        const rows = [
+          ['SBS threshold', `${pw(r.pthW)}  ·  ${dbm(r.pthW)}`, { main: true }],
+          ['Status', above
+            ? `Above threshold by ${F.num(-r.marginDb, 4)} dB`
+            : `Below threshold, ${F.num(r.marginDb, 4)} dB margin`, { main: !above, warn: above }],
+          ['Input / threshold', `× ${F.num(r.ratio, 4)}`],
+          ['Max length at this power', Number.isFinite(r.maxL) ? F.si(r.maxL, 'm', 4) : 'No SBS at any length'],
+          {
+            plot: (ctx, w, h, css) => {
+              // Threshold vs fiber length, log-log, 1 m … 100 km
+              const x0 = 0, x1 = 5, Lm = (x) => Math.pow(10, x);
+              const pth = (l) => K.sbs({ wl: lam, L: l, alphaDbKm: att, mfd, gB, K: Kp, srcLinewidthHz: lw }).pthW;
+              const yHi = Math.log10(Math.max(pth(Lm(x0)), P)) + 0.3, yLo = Math.log10(Math.min(pth(Lm(x1)), P)) - 0.3;
+              const X = (x) => (x - x0) / (x1 - x0) * w, Y = (y) => 14 + (yHi - y) / (yHi - yLo) * (h - 18);
+              ctx.strokeStyle = css.border; ctx.lineWidth = 1;
+              ctx.beginPath(); ctx.moveTo(0, h - 0.5); ctx.lineTo(w, h - 0.5); ctx.stroke();
+              ctx.fillStyle = css.muted; ctx.font = '10px Segoe UI, sans-serif';
+              ctx.fillText('Pth vs length  ·  1 m … 100 km (log)', 4, 11);
+              // input power line
+              ctx.setLineDash([4, 3]); ctx.strokeStyle = css.muted;
+              ctx.beginPath(); ctx.moveTo(0, Y(Math.log10(P))); ctx.lineTo(w, Y(Math.log10(P))); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.strokeStyle = css.accent; ctx.lineWidth = 1.5; ctx.beginPath();
+              for (let i = 0; i <= 200; i++) {
+                const x = x0 + (x1 - x0) * i / 200, py = Y(Math.log10(pth(Lm(x))));
+                i ? ctx.lineTo(X(x), py) : ctx.moveTo(X(x), py);
+              }
+              ctx.stroke();
+              const lx = Math.log10(len);
+              if (lx >= x0 && lx <= x1) {
+                ctx.fillStyle = css.accent; ctx.beginPath();
+                ctx.arc(X(lx), Y(Math.log10(r.pthW)), 3, 0, 2 * Math.PI); ctx.fill();
+              }
+            },
+          },
+          { h: 'Fiber' },
+          ['Mode field diameter', F.si(mfd, 'm', 4)],
+          ['Effective area Aeff', `${F.num(r.Aeff * 1e12, 4)} µm²`],
+          ['Effective length Leff', F.si(r.Leff, 'm', 5)],
+          ['Leff limit (1/α)', Number.isFinite(r.LeffMax) ? F.si(r.LeffMax, 'm', 4) : '∞ (lossless)'],
+          ['Polarization factor K', F.num(Kp, 3)],
+          { h: 'Brillouin' },
+          ['Gain gB (peak)', `${F.num(gB, 3)} m/W`],
+          ['Gain gB (effective)', `${F.num(r.gEff, 3)} m/W`],
+          ['Brillouin bandwidth ΔνB', hz(r.dvB)],
+          ['Stokes shift νB', hz(r.shiftHz)],
+          ['Stokes wavelength', wl(r.stokesWl)],
+        ];
+        if (mfdNote) rows.splice(rows.findIndex((x) => x.h === 'Fiber') + 2, 0, { note: 'MFD: ' + mfdNote });
+        rows.push({ note: 'Smith criterion Pth = 21·K·Aeff / (gB·Leff), CW pump, Aeff = π·MFD²/4. Linewidth reduces gB by ΔνB/(ΔνB + Δνp) (Lorentzian). Shift assumes n = 1.45, vA = 5960 m/s. Bulk silica 5e-11 m/W is the conservative (lowest threshold) case; Ge-doped cores typically measure 2–3e-11 m/W. Treat as an estimate.' });
         return rows;
       },
     },

@@ -200,7 +200,7 @@
       for (const r of rows) {
         if (Array.isArray(r)) {
           const [k, val, o = {}] = r;
-          results.append(el('div', { class: 'row' + (o.main ? ' main' : ''), title: 'Click to copy', onclick: () => copy(val) },
+          results.append(el('div', { class: 'row' + (o.main ? ' main' : '') + (o.warn ? ' warn' : ''), title: 'Click to copy', onclick: () => copy(val) },
             el('span', { class: 'k' }, k), el('span', { class: 'v' }, val)));
         } else if (r.h) results.append(el('h3', {}, r.h));
         else if (r.note) results.append(el('div', { class: 'note' }, r.note));

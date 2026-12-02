@@ -1,11 +1,13 @@
 ; OptiTray per-user installer (no admin rights). Built by scripts/build.mjs.
-; Defines passed in: APP_NAME, APP_VERSION, SRC_DIR, OUT_FILE, ICON
-; Optional (code signing on): SIGN_NODE, SIGN_SCRIPT. The installer itself is signed by build.mjs
-; after makensis finishes; the uninstaller is signed here, before it is embedded.
+; Defines passed in: APP_NAME, APP_VERSION, SRC_DIR, OUT_FILE, ICON, optional SIGN_CMD
 Unicode true
-
-!ifdef SIGN_SCRIPT
-  !uninstfinalize '"${SIGN_NODE}" "${SIGN_SCRIPT}" "%1"' = 0
+!if ${NSIS_PACKEDVERSION} < 0x3008000
+  !error "NSIS 3.08 or newer is required"
+!endif
+!ifdef SIGN_CMD
+  ; Sign the uninstaller and the installer itself; a non-zero exit fails the build.
+  !uninstfinalize '${SIGN_CMD}' = 0
+  !finalize '${SIGN_CMD}' = 0
 !endif
 SetCompressor /SOLID lzma
 RequestExecutionLevel user

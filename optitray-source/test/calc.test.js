@@ -149,3 +149,27 @@ test('formatting', () => {
   assert.equal(K.fmt.num(-2.5), '−2.5');
   assert.equal(K.fmt.num(NaN), '—');
 });
+
+test('SBS threshold', () => {
+  // Lossless, short: Leff = L
+  close(K.effectiveLength(100, 0), 100);
+  // 0.2 dB/km, very long: Leff -> 1/alpha ≈ 21.71 km
+  close(K.effectiveLength(1e6, 0.2), 10 / (0.2 * Math.LN10) * 1000, 1e-9);
+  // Textbook: Aeff 50 µm², gB 5e-11, Leff 20 km, K=1 -> Pth = 21*50e-12/(5e-11*2e4) = 1.05 mW
+  const mfd = Math.sqrt(4 * 50e-12 / Math.PI);
+  const r = K.sbs({ wl: 1550e-9, L: 2e4, alphaDbKm: 0, mfd, gB: 5e-11, K: 1, powerW: 2.1e-3 });
+  close(r.pthW, 1.05e-3, 1e-9);
+  close(r.ratio, 2);
+  close(r.marginDb, -3.0103, 1e-4);
+  close(r.maxL, 1e4, 1e-9);
+  close(r.shiftHz, 11.15e9, 2e-3);
+  // Linewidth equal to ΔνB halves the gain, doubling Pth; K = 2 doubles it again
+  const b = K.sbs({ wl: 1550e-9, L: 2e4, mfd, gB: 5e-11, K: 2, srcLinewidthHz: 20e6 });
+  close(b.pthW, 4 * 1.05e-3, 1e-9);
+  // Lossy fiber, power so low that no length reaches threshold
+  const c = K.sbs({ wl: 1550e-9, L: 1e3, alphaDbKm: 0.2, mfd, gB: 5e-11, powerW: 1e-4 });
+  assert.equal(c.maxL, Infinity);
+  // MFD scaling is identity at the reference wavelength and grows with wavelength
+  close(K.scaleMfd({ mfdRef: 10e-6, wlRef: 1550e-9, wl: 1550e-9, coreRadius: 4.25e-6, NA: 0.125 }), 10e-6);
+  assert.ok(K.scaleMfd({ mfdRef: 10e-6, wlRef: 1550e-9, wl: 1600e-9, coreRadius: 4.25e-6, NA: 0.125 }) > 10e-6);
+});
