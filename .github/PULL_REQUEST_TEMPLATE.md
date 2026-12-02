@@ -8,9 +8,9 @@
 
 ## Checklist
 
-- [ ] `npm test` passes (run in `optitray-source/`)
+- [ ] `pnpm test` passes (run in `optitray-source/`)
 - [ ] Calculation changes have tests and a reference for the expected values
 - [ ] No network access, no `innerHTML`, renderer security settings unchanged
-- [ ] No new dependencies (or discussed in an issue first, exact-pinned, `npm audit` clean)
+- [ ] No new dependencies (or discussed in an issue first, exact-pinned, at least 7 days old, `pnpm check` clean)
 - [ ] README updated if behaviour or tools changed
 - [ ] I agree my contribution is licensed under GPL-3.0

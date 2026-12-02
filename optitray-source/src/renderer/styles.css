@@ -125,6 +125,7 @@ main::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 .row .k { color: var(--muted); font-size: 12px; }
 .row .v { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; user-select: text; }
 .row.main .v { color: var(--accent); font-size: 15px; }
+.row.warn .v { color: var(--danger); font-size: 15px; }
 .note { padding: 6px 12px 8px; color: var(--muted); font-size: 11.5px; }
 .err { padding: 10px 12px; color: var(--danger); }
 canvas.plot { display: block; width: 100%; height: 110px; margin: 4px 0 6px; }

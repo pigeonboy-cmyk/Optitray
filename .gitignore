@@ -1,0 +1,43 @@
+# OptiTray repository ignore rules. optitray-source/.gitignore has the app-specific ones too.
+
+# Dependencies and build output (never commit)
+node_modules/
+dist/
+out/
+*.exe
+*.zip
+*.7z
+*.msi
+*.blockmap
+
+# Other package managers' lockfiles (this project uses pnpm only)
+package-lock.json
+yarn.lock
+
+# Code-signing material and secrets
+*.pfx
+*.p12
+*.pem
+*.key
+*.cer
+metadata.json
+.env
+.env.*
+
+# Logs and caches
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.cache/
+coverage/
+
+# OS and editor files
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*~

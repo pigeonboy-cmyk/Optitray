@@ -1,0 +1,14 @@
+# pnpm settings for OptiTray (pnpm only; npm and yarn are not supported).
+
+# Supply-chain rule: never resolve a package version (direct or transitive) that was
+# published less than 7 days ago. 10080 minutes = 7 days. scripts/check-deps.mjs
+# re-checks every locked package against the registry before each build.
+minimumReleaseAge: 10080
+
+# No dependency is allowed to run install scripts, and install fails if one tries.
+strictDepBuilds: true
+onlyBuiltDependencies: []
+# Refuse a package whose publish trust level dropped since an earlier version.
+trustPolicy: no-downgrade
+# Transitive deps must come from the registry (no git / tarball URLs).
+blockExoticSubdeps: true

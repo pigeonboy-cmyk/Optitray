@@ -31,6 +31,7 @@ const TOOLS = [
   ['pulse', 'Pulse train'],
   ['beam', 'Gaussian beam'],
   ['fiber', 'Fiber'],
+  ['sbs', 'SBS threshold'],
 ];
 
 let tray = null;

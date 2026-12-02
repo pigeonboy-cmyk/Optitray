@@ -1,6 +1,7 @@
 node_modules/
 dist/
-# code-signing material: never commit
+# code-signing material and secrets: never commit
 *.pfx
 *.p12
 metadata.json
+.env

@@ -1,5 +1,6 @@
 # Weekly pull requests for security and version updates of the pinned build dependencies
 # (Electron in particular, since its security fixes reach users only through a rebuild).
+# The npm ecosystem covers pnpm lockfiles. The cooldown matches the 7-day rule in pnpm-workspace.yaml.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -8,3 +9,5 @@ updates:
       interval: weekly
     versioning-strategy: increase
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
