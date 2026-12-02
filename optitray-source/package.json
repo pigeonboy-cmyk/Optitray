@@ -24,7 +24,7 @@
     "sign": "node scripts/sign.mjs"
   },
   "devDependencies": {
-    "@electron-internal/extract-zip": "1.0.8",
+    "@electron-internal/extract-zip": "1.0.9",
     "@electron/get": "5.1.0",
     "electron": "45.4.1",
     "resedit": "3.1.1"

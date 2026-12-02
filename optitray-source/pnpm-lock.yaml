@@ -176,8 +176,8 @@ importers:
   .:
     devDependencies:
       '@electron-internal/extract-zip':
-        specifier: 1.0.8
-        version: 1.0.8
+        specifier: 1.0.9
+        version: 1.0.9
       '@electron/get':
         specifier: 5.1.0
         version: 5.1.0
@@ -190,8 +190,8 @@ importers:
 
 packages:
 
-  '@electron-internal/extract-zip@1.0.8':
-    resolution: {integrity: sha512-8iajeLFbzNwM0m3AsQZSZgYREWglAImyGvvFSWU34FgMW8sHlzdwj9QKvv9dgN7jMP591EFUF/sLOC3Jl9YIjQ==}
+  '@electron-internal/extract-zip@1.0.9':
+    resolution: {integrity: sha512-nNHsQ0Y/BoYEc8bN15oWAaTgjD99cuT7tYAYzyIk8zNTdq3/UbQtDmWVV2ZVb/zsELc4nl7aYvfT8YIeRWoTrQ==}
     engines: {node: '>=22.12.0'}
 
   '@electron/get@5.1.0':
@@ -255,7 +255,7 @@ packages:
 
 snapshots:
 
-  '@electron-internal/extract-zip@1.0.8': {}
+  '@electron-internal/extract-zip@1.0.9': {}
 
   '@electron/get@5.1.0':
     dependencies:
@@ -280,7 +280,7 @@ snapshots:
 
   electron@45.4.1:
     dependencies:
-      '@electron-internal/extract-zip': 1.0.8
+      '@electron-internal/extract-zip': 1.0.9
       '@electron/get': 5.1.0
       '@types/node': 24.19.2
     transitivePeerDependencies:
