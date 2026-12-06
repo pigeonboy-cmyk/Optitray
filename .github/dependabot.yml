@@ -1,8 +1,18 @@
-# Weekly pull requests for security and version updates of the pinned build dependencies
-# (Electron in particular, since its security fixes reach users only through a rebuild).
-# The npm ecosystem covers pnpm lockfiles. The cooldown matches the 7-day rule in pnpm-workspace.yaml.
+# Weekly pull requests for security and version updates of the pinned dependencies.
+# The cooldown matches the 7-day rule enforced by optitray-python/scripts/check_deps.py
+# and by pnpm-workspace.yaml for the Electron build.
 version: 2
 updates:
+  # OptiTray 2.0: requirements.txt and requirements-build.txt (exact pins with hashes)
+  - package-ecosystem: pip
+    directory: /optitray-python
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+
+  # OptiTray 1.3.0 (Electron), kept until 2.0 is released
   - package-ecosystem: npm
     directory: /optitray-source
     schedule:

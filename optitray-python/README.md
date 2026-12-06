@@ -11,7 +11,9 @@ Windows 10/11 only. Fully offline at runtime.
 
 You need:
 
-* **Python 3.11 to 3.14** (64-bit, from python.org; 3.13 recommended).
+* **Python 3, version 3.11 or newer** (64-bit, from python.org). Any current release works; `install.bat`
+  and `build.bat` use the newest Python 3 the `py` launcher finds. 3.11 is the floor because the pinned
+  pythonnet and pycparser need it. Tested on Python 3.14.
 * **Microsoft Edge WebView2 Runtime**: already on Windows 11 and current Windows 10. OptiTray
   tells you if it is missing.
 * .NET Framework 4.8: built into Windows 10 (1903+) and 11.
@@ -26,10 +28,14 @@ OptiTray.bat     :: start (no console window)
 Or by hand:
 
 ```bat
-py -3.13 -m venv .venv
+py -3 -m venv .venv
 .venv\Scripts\python -m pip install --require-hashes --no-deps --only-binary=:all: -r requirements.txt
 .venv\Scripts\pythonw OptiTray.pyw            :: or: .venv\Scripts\python -m optitray
 ```
+
+If a brand-new Python release has just come out, the pinned packages may not have wheels for it yet and
+`pip` stops with "no matching distribution". Install the previous Python 3 release too, delete `.venv`,
+create it with that version (`py -3.X -m venv .venv`) and run `install.bat` again.
 
 Debugging: `OptiTray.bat --debug` keeps a console with logs, enables DevTools (F12) and stops
 the popup from hiding when it loses focus. The log file is
@@ -38,10 +44,10 @@ the popup from hiding when it loses focus. The log file is
 ## Build an exe
 
 To hand OptiTray to someone without Python, build a normal Windows app on any Windows 10/11 PC
-with Python 3.11 to 3.14:
+with Python 3.11 or newer:
 
 ```bat
-build.bat              :: or: py -3.13 scripts\build.py   (add --clean to rebuild .venv-build)
+build.bat              :: or: py -3 scripts\build.py   (add --clean to rebuild .venv-build)
 ```
 
 Output in `dist\`:
@@ -134,7 +140,7 @@ To add a tool, add it to `optitray/web/tools.js` and to the `TOOLS` list in `opt
 ### Dependencies
 
 Seven packages, all exact pins with SHA-256 hashes, wheels only (nothing is compiled at
-install time). On 2026-12-02 all are at least 7 days old, none yanked, no known
+install time). On 2026-12-07 all are at least 7 days old, none yanked, no known
 vulnerabilities, none marked inactive:
 
 | Package | Version | Why |
@@ -144,7 +150,7 @@ vulnerabilities, none marked inactive:
 | clr-loader | 0.3.1 | pythonnet dependency |
 | cffi | 2.1.1 | clr-loader dependency |
 | pycparser | 3.12 | cffi dependency |
-| bottle | 0.13.4 | imported by pywebview; its server is never started here |
+| bottle | 0.13.5 | imported by pywebview; its server is never started here |
 | typing-extensions | 4.16.0 | pywebview dependency |
 
 `proxy_tools` (a pywebview dependency last released in 2014, source-only) is **not** installed.
@@ -168,7 +174,7 @@ internet access; the app does not.
 
 ```bat
 .venv\Scripts\python -m unittest discover -s tests     :: host logic (runs in install.bat too)
-node --test tests                                     :: calculator maths (optional, needs Node 22+)
+node --test                                           :: calculator maths (optional, needs Node 22+)
 ```
 
 ## Differences from the Electron build
@@ -177,7 +183,8 @@ node --test tests                                     :: calculator maths (optio
   Python packages; the packaged exe should be roughly 25 to 30 MB (estimate, not yet built) instead of the 150 MB Electron build.
 * "Start with Windows" points at the exe (packaged) or at this folder's `.venv` (from source), so
   turn it off before moving either.
-* Not yet tested on a real Windows machine (written and unit-tested in a Linux container).
+* Tested from source on Windows 11 with Python 3.14.6: `install.bat` steps, all tests and app start-up pass.
+  The packaged exe has not been built and tested yet.
 
 ## License
 

@@ -27,14 +27,15 @@ credited unless you ask not to be.
 
 ## Scope
 
-In scope: the OptiTray app (`optitray-source/src`), its installer and uninstaller, and the build and signing scripts
-(`optitray-source/scripts`).
+In scope: the OptiTray 2.0 app (`optitray-python/optitray`), its installer and uninstaller, and the build and signing
+scripts (`optitray-python/scripts`, `build.bat`, `install.bat`). The Electron 1.3.0 app (`optitray-source/`) is in
+scope until 2.0 is released.
 
-Out of scope: vulnerabilities in Electron or Chromium themselves (report those to the
-[Electron project](https://github.com/electron/electron/security/policy)); the fix on our side is a version bump.
+Out of scope: vulnerabilities in Microsoft Edge WebView2, pywebview or pythonnet themselves, or in Electron and
+Chromium for 1.3.0 (report those to their projects); the fix on our side is a version bump.
 
 ## Security design
 
-OptiTray is a fully offline calculator. The design notes, covering network blocking, the sandboxed renderer, IPC checks,
-Electron fuses and the build's supply-chain checks, are in the
-[README](README.md#network-and-security).
+OptiTray is a fully offline calculator. The design notes, covering network blocking, the locked-down popup,
+the Python bridge and the dependency checks, are in the [README](README.md#network-and-security-20) and in
+[optitray-python/README.md](optitray-python/README.md#offline-and-security).

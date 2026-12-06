@@ -22,7 +22,7 @@ body:
     id: version
     attributes:
       label: OptiTray version
-      placeholder: "1.3.0"
+      placeholder: "2.0.0"
     validations:
       required: true
   - type: input
@@ -40,6 +40,7 @@ body:
         - Installer
         - Portable zip
         - Built from source
+        - Run from source (install.bat, 2.0)
     validations:
       required: true
   - type: textarea

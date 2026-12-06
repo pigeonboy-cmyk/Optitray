@@ -5,6 +5,5 @@ setlocal
 cd /d "%~dp0"
 set "PY=python"
 where py >nul 2>&1 && set "PY=py -3"
-py -3.13 -c "" >nul 2>&1 && set "PY=py -3.13"
 %PY% scripts\build.py %*
 exit /b %errorlevel%

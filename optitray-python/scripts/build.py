@@ -1,7 +1,7 @@
 """Build OptiTray.exe and its distributables on Windows.
 
-    py -3.13 scripts\\build.py            # full build
-    py -3.13 scripts\\build.py --clean    # also recreate .venv-build from scratch
+    py -3 scripts\\build.py            # full build
+    py -3 scripts\\build.py --clean    # also recreate .venv-build from scratch
 
 Steps (any failure stops the build):
   1. Dependency gate: scripts/check_deps.py on requirements.txt and requirements-build.txt
@@ -165,8 +165,8 @@ def main() -> int:
 
     if sys.platform != 'win32':
         raise SystemExit('Build on Windows: PyInstaller cannot cross-compile a Windows exe.')
-    if not (3, 11) <= sys.version_info[:2] <= (3, 14):
-        raise SystemExit('Use Python 3.11 to 3.14 (3.13 recommended).')
+    if sys.version_info[:2] < (3, 11):
+        raise SystemExit('Use Python 3.11 or newer (the pinned packages need 3.11+).')
     ver = version()
     print(f'Building {APP} {ver} with Python {sys.version.split()[0]}')
 

@@ -4,6 +4,11 @@ A small Windows 10/11 system-tray utility with quick calculators for optical eng
 Left-click the tray icon (or press **Ctrl + Alt + O**) to open the popup. Right-click the icon for a menu
 that jumps straight to a tool, pins the popup open, toggles *Start with Windows*, or quits.
 
+**Version 2.0** is a rewrite that runs from Python and shows the popup in Microsoft Edge WebView2, which Windows
+already keeps up to date. It has the same 10 tools and the same interface as the Electron version (1.3.0), with a
+much smaller footprint. The 2.0 code is in [`optitray-python/`](optitray-python/); the Electron 1.3.0 code stays in
+[`optitray-source/`](optitray-source/) (see [Electron version (1.3.0)](#electron-version-130)).
+
 ## Tools
 
 | # | Tool | What it does |
@@ -23,156 +28,72 @@ Everything recalculates as you type. Inputs accept scientific notation (`1.2e-3`
 (Shift for ×10). Click any result to copy it. Esc goes back to the tool list, or hides the popup from the list.
 Inputs are remembered between sessions.
 
-## Install
+## Install (2.0)
 
-- `OptiTray-Setup-1.3.0.exe`: per-user installer (no admin rights). It adds a Start-menu entry and an entry under
-  Settings → Apps for uninstalling, then launches into the tray.
-- `OptiTray-1.3.0-portable.zip`: unzip anywhere and run `OptiTray-win32-x64\OptiTray.exe`. No install.
-
-The builds published here are unsigned (signing needs your own certificate, see [Code signing](#code-signing)), so Windows
-SmartScreen may show "Windows protected your PC". Choose **More info → Run anyway**.
-On Windows 11 the icon may land in the hidden-icons overflow (^). Drag it onto the taskbar to keep it visible.
-
-To build OptiTray yourself, see [Build from source](#build-from-source).
-
-## Network and security
-
-- **Fully offline.** The app makes no network requests: no updates, telemetry, fonts or CDNs. Every request that is not a
-  file inside the app folder is cancelled in `optitray-source/src/main.js`. Pop-up windows, navigation, redirects and `<webview>` are
-  blocked for every web page the app creates, and all browser permissions except clipboard write are denied. The page also
-  carries a strict Content-Security-Policy (`'self'` only, no plugins, no `<base>`, no form posts).
-- **IPC sender checks.** The main process accepts IPC messages only from the bundled popup page in its own window.
-- **Electron fuses.** The build turns off `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect`, so the (signed) exe
-  cannot be used to run someone else's code, and turns cookie encryption on.
-- **Safe installer.** The installer always installs into a folder named `OptiTray`, and the installer and uninstaller only
-  delete a folder that contains an OptiTray install, even when started with `/D=<folder>`.
-- **No runtime npm packages.** The shipped app is the official Electron runtime plus the files in `src/`.
-- **Minimal, pinned build dependencies.** Four exact-pinned dev dependencies (`electron` 45.4.1, `@electron/get`,
-  `@electron-internal/extract-zip`, `resedit`), 15 packages in total, no install scripts, no deprecation warnings.
-  electron-builder is not used.
-- **pnpm only, with a 7-day rule.** `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`, so pnpm never resolves a package
-  version (direct or transitive) published less than 7 days ago, and refuses a lockfile that contains one. Install scripts are
-  blocked for every dependency, trust downgrades and non-registry sub-dependencies are rejected, and pnpm itself is pinned
-  through `packageManager` (Corepack).
-- **Checked before every build.** `scripts/check-deps.mjs` runs first in `pnpm dist` and stops the build if pnpm or the 7-day
-  setting is missing, if any package in `pnpm-lock.yaml` (pnpm included) is less than 7 days old according to the registry, or if
-  `pnpm audit` reports any vulnerability of any severity. It also lists newer versions that have become eligible.
-- **Verified runtime.** The build downloads the Electron zip from the official GitHub release and checks its SHA-256
-  against the checksums published inside the `electron` npm package before using it.
-- **Renderer is sandboxed** (`sandbox`, `contextIsolation`, no Node integration). It only gets six IPC calls (hide, pin, menu, quit, and two listeners).
-- **Optional code signing** of the exe, installer and uninstaller (no extra npm packages); see [Code signing](#code-signing)
-  and [SIGNING.md](optitray-source/SIGNING.md).
-- `pnpm audit` (27 Nov 2026): 0 vulnerabilities in 31 packages. Newest package used: electron 45.4.1 (19 Nov 2026).
-  Dependabot checks the pinned dependencies weekly, with the same 7-day cooldown.
-- Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
-
-## Build from source
-
-Everything below runs on Windows 10/11 in PowerShell or Windows Terminal. Commands run in the `optitray-source` folder of the repository unless noted.
-
-### 1. Install the tools (once per computer)
-
-| Tool | Needed for | Install |
-|---|---|---|
-| Node.js 22.12 or newer (LTS recommended) | everything | [nodejs.org](https://nodejs.org) or `winget install OpenJS.NodeJS.LTS` |
-| pnpm 12.22.0, through Corepack | installing packages, building | see below |
-| NSIS 3.08 or newer | the `OptiTray-Setup-<version>.exe` installer only | `winget install NSIS.NSIS` |
-| Git | cloning the repository | `winget install Git.Git` |
-
-Turn on pnpm with Corepack. This is a one-time, computer-wide setting, so it can run from any folder, but it writes next to
-Node in `C:\Program Files\nodejs` and so needs an **administrator** terminal (Start menu → right-click Terminal →
-*Run as administrator*):
-
-```powershell
-corepack enable pnpm
-```
-
-If `corepack` is not recognised (Node 25 and newer no longer include it), run `npm install -g corepack@latest` in the same
-administrator terminal first. Close the administrator window afterwards; everything else runs in a normal terminal.
-Corepack then uses the exact pnpm version pinned in `package.json`. npm and yarn are not supported: the build stops if it
-finds `package-lock.json` or `yarn.lock`.
-
-### 2. Get the source and install dependencies
+You need Windows 10/11, **Python 3.11 or newer** (64-bit, from [python.org](https://www.python.org)) and the
+Microsoft Edge WebView2 Runtime (already on Windows 11 and current Windows 10).
 
 ```powershell
 git clone https://github.com/pigeonboy-cmyk/Optitray.git
-cd Optitray\optitray-source
+cd Optitray\optitray-python
+.\install.bat    # one time: makes .venv, installs the pinned packages, runs the self-tests, adds a Start menu shortcut
+.\OptiTray.bat   # start (no console window); add --debug for logs and DevTools
 ```
 
-```powershell
-cd optitray-source
-pnpm install                      # exact versions from pnpm-lock.yaml; refuses anything published less than 7 days ago
-pnpm exec install-electron --no   # once: downloads the Electron runtime used by `pnpm start`
-```
+`install.bat` uses the newest Python 3 the `py` launcher finds. 3.11 is the minimum because the pinned packages
+need it. If a just-released Python has no wheels for them yet, see
+[optitray-python/README.md](optitray-python/README.md#run-it).
 
-### 3. Run and test
+On Windows 11 the icon may land in the hidden-icons overflow (^). Drag it onto the taskbar to keep it visible.
 
-```powershell
-pnpm start   # run the app from source (look for the icon in the tray)
-pnpm test    # unit tests for the calculation core (src/calc.js)
-pnpm check   # 7-day age check of every locked package + pnpm audit
-```
+### Build an exe
 
-### 4. Build the Windows app
+`optitray-python\build.bat` builds a standalone app that needs no Python on the target PC:
+`OptiTray.exe` (one folder), `OptiTray-2.0.0-portable.zip`, and with [NSIS](https://nsis.sourceforge.io) 3.08+ a
+per-user installer `OptiTray-Setup-2.0.0.exe`, plus `SHA256SUMS.txt`. Builds are unsigned unless you set
+`SIGN_CERT_SHA1` (certificate in the Windows store) or `SIGN_PFX` and `SIGN_PFX_PASSWORD` (certificate file) before
+running it; `signtool.exe` from the Windows SDK is needed for signing. Unsigned builds get a SmartScreen
+"Windows protected your PC" prompt: choose **More info → Run anyway**. Details are in
+[optitray-python/README.md](optitray-python/README.md#build-an-exe).
 
-```powershell
-pnpm dist
-```
+## Network and security (2.0)
 
-This runs `pnpm check` first and stops on any too-new package or vulnerability, then writes to `dist/`:
+- **Fully offline.** The popup is a local page. Every request that is not a bundled file is refused inside WebView2,
+  navigation away from the page and pop-up windows are cancelled, and WebView2 runs with a dead proxy and its
+  background networking, update, SmartScreen and sync features turned off.
+- **Strict Content-Security-Policy**: no inline script, no eval, no network connections.
+- **Small bridge.** The page can call exactly four Python functions (hide, quit, menu, pin).
+- **Pinned, checked dependencies.** Seven runtime packages, exact versions with SHA-256 hashes, wheels only.
+  `scripts/check_deps.py` fails on any release younger than 7 days, a yanked release, a known vulnerability or an
+  inactive project, and runs before every build. Dependabot checks the pins weekly with the same 7-day cooldown.
+- Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
-| Output | What it is |
+The full list is in [optitray-python/README.md](optitray-python/README.md#offline-and-security).
+
+## Layout
+
+| Folder | What it is |
 |---|---|
-| `dist/OptiTray-win32-x64/` | the unpacked app; run `OptiTray.exe` in it |
-| `dist/OptiTray-<version>-portable.zip` | the portable build |
-| `dist/OptiTray-Setup-<version>.exe` | the installer (only when NSIS is installed) |
+| `optitray-python/` | OptiTray 2.0 (Python + WebView2). `optitray/web/calc.js` is the calculation core, `optitray/web/tools.js` the tool definitions, `optitray/app.py` the window and tray. |
+| `optitray-source/` | OptiTray 1.3.0 (Electron), kept for reference and for its published builds. |
 
-The first build downloads the official Electron zip (about 110 MB) and checks its SHA-256; later builds use the cached copy.
-Builds are unsigned unless a code-signing certificate is configured; see [Code signing](#code-signing) and [SIGNING.md](optitray-source/SIGNING.md).
+The calculation core (`calc.js`) and tool definitions (`tools.js`) are the same in both versions. To add a tool in 2.0,
+add it to `optitray-python/optitray/web/tools.js` and to the `TOOLS` list in `optitray-python/optitray/app.py`.
 
-### Other commands
-
-```powershell
-pnpm deps:update   # move every dependency, and pnpm, to the newest version that is at least 7 days old
-pnpm icons         # regenerate the icons in assets/
-pnpm sign --status # show which signing method is configured
-```
-
-The build scripts are `scripts/build.mjs`, `scripts/check-deps.mjs`, `scripts/sign.mjs` and `scripts/installer.nsi`.
-
-## Code signing
-
-`pnpm dist` signs `OptiTray.exe` (before it goes into the zip and installer), the uninstaller and the installer, with an
-RFC 3161 timestamp, and verifies each signature. It signs only when you set one of these in the environment, and otherwise
-builds unsigned. Set `SIGN_REQUIRED=1` to make an unsigned build an error instead. Keep certificates and passwords out of
-the source folder (`*.pfx`, `*.p12` and `.env` are git-ignored).
-
-| Certificate | Set | Tool |
-|---|---|---|
-| Azure Trusted Signing (recommended, about $10/month) | `SIGN_AZURE_DLIB` (path to `Azure.CodeSigning.Dlib.dll`) and `SIGN_AZURE_METADATA` (path to `metadata.json`), then `az login` | signtool |
-| OV / EV certificate in the Windows store or on a USB token | `SIGN_CERT_SHA1` (thumbprint) | signtool |
-| .pfx file | `SIGN_PFX` and `SIGN_PFX_PASSWORD` | signtool on Windows, osslsigncode elsewhere |
-
-Optional: `SIGNTOOL` (path to signtool.exe; otherwise PATH and the Windows 10/11 SDK are searched), `SIGN_TIMESTAMP_URL`
-(default DigiCert, or Microsoft's for Azure). signtool comes with the Windows SDK
-(`winget install Microsoft.WindowsSDK.10.0.26100`). Example in PowerShell:
+## Tests
 
 ```powershell
-$env:SIGN_CERT_SHA1 = "0123456789ABCDEF0123456789ABCDEF01234567"
-$env:SIGN_REQUIRED = "1"
-pnpm dist
+cd optitray-python
+.venv\Scripts\python -m unittest discover -s tests   # host logic
+node --test                                         # calculator maths (needs Node 22+)
 ```
 
-`pnpm sign --status` shows which method is configured, and `pnpm sign <file.exe>` signs a single file.
-Signing has to run where the certificate is, so the builds made in the cloud are unsigned.
-Certificate options and what signing does for SmartScreen are in [SIGNING.md](optitray-source/SIGNING.md).
+## Electron version (1.3.0)
 
-Layout (inside `optitray-source/`):
-
-- `src/calc.js`: pure calculation core (SI units, no dependencies), shared by tests and UI.
-- `src/renderer/tools.js`: tool definitions (inputs per mode + compute → result rows). Add a tool here.
-- `src/renderer/app.js`: popup UI (tool list, fields, results, copy, persistence).
-- `src/main.js`: tray icon, popup positioning above the taskbar, context menu, hotkey. New tools also go in its `TOOLS` menu list.
+The previous release, built with Electron 45, is in [`optitray-source/`](optitray-source/). Its installer
+(`OptiTray-Setup-1.3.0.exe`) and portable zip (`OptiTray-1.3.0-portable.zip`) work as before. Building it needs
+Node.js 22.12+ and pnpm; the steps, its security design and code signing are in
+[optitray-source/README.md](optitray-source/README.md#build-from-source).
 
 ## Conventions and assumptions
 
