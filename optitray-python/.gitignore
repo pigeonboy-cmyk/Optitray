@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+# code-signing material and secrets: never commit
+*.pfx
+*.p12
+.env
+.venv-build/
+build/
+dist/
