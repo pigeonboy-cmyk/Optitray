@@ -179,8 +179,8 @@ importers:
         specifier: 1.0.8
         version: 1.0.8
       '@electron/get':
-        specifier: 5.1.0
-        version: 5.1.0
+        specifier: 5.1.1
+        version: 5.1.1
       electron:
         specifier: 45.4.1
         version: 45.4.1
@@ -194,8 +194,8 @@ packages:
     resolution: {integrity: sha512-8iajeLFbzNwM0m3AsQZSZgYREWglAImyGvvFSWU34FgMW8sHlzdwj9QKvv9dgN7jMP591EFUF/sLOC3Jl9YIjQ==}
     engines: {node: '>=22.12.0'}
 
-  '@electron/get@5.1.0':
-    resolution: {integrity: sha512-3kSBtG8ObcTVfXanm5vVJ6UnBLEVmVsRk1M+vGqCuMBV+XLCbJYuWQful+yIy0GQDsSlK0kHEriEHn7SPk4EnA==}
+  '@electron/get@5.1.1':
+    resolution: {integrity: sha512-OC6XSVNXlxkG03eeyr24PwAn+omERyFlZVrUPkmtpgcqmF2WKdR3/Z7kNQG7r//wUNYVw34VtECQfFq2/vwTjg==}
     engines: {node: '>=22.12.0'}
 
   '@types/node@24.19.2':
@@ -257,7 +257,7 @@ snapshots:
 
   '@electron-internal/extract-zip@1.0.8': {}
 
-  '@electron/get@5.1.0':
+  '@electron/get@5.1.1':
     dependencies:
       debug: 4.4.3
       env-paths: 3.0.0
@@ -281,7 +281,7 @@ snapshots:
   electron@45.4.1:
     dependencies:
       '@electron-internal/extract-zip': 1.0.8
-      '@electron/get': 5.1.0
+      '@electron/get': 5.1.1
       '@types/node': 24.19.2
     transitivePeerDependencies:
       - supports-color
